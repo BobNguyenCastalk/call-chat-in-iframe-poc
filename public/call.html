@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Video Call - Iframe Content</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0f0f23;
+      color: #eee;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .header {
+      padding: 15px;
+      background: #16213e;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .header h1 {
+      font-size: 16px;
+      color: #00d9ff;
+    }
+    .connection-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+    }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ff4444;
+    }
+    .status-dot.connected {
+      background: #44ff44;
+    }
+    .video-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      padding: 10px;
+    }
+    .video-wrapper {
+      position: relative;
+      background: #1a1a2e;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .video-wrapper video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .video-label {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      background: rgba(0, 0, 0, 0.7);
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+    }
+    .controls {
+      padding: 15px;
+      background: #16213e;
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+    }
+    .btn {
+      padding: 12px 24px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+      transition: all 0.2s;
+    }
+    .btn-primary {
+      background: #00d9ff;
+      color: #000;
+    }
+    .btn-primary:hover {
+      background: #00b8d9;
+    }
+    .btn-danger {
+      background: #ff4444;
+      color: #fff;
+    }
+    .btn-danger:hover {
+      background: #cc3333;
+    }
+    .btn-secondary {
+      background: #333;
+      color: #fff;
+    }
+    .btn-secondary:hover {
+      background: #444;
+    }
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .btn-mute {
+      background: #333;
+      color: #fff;
+    }
+    .btn-mute:hover {
+      background: #444;
+    }
+    .btn-mute.muted {
+      background: #ff4444;
+    }
+    .btn-mute.muted:hover {
+      background: #cc3333;
+    }
+    .audio-meter-container {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 15px;
+      background: #16213e;
+    }
+    .audio-meter-label {
+      font-size: 12px;
+      color: #888;
+      min-width: 80px;
+    }
+    .audio-meter {
+      flex: 1;
+      height: 8px;
+      background: #1a1a2e;
+      border-radius: 4px;
+      overflow: hidden;
+      max-width: 300px;
+    }
+    .audio-meter-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(to right, #44ff44, #ffff00, #ff4444);
+      border-radius: 4px;
+      transition: width 0.05s ease-out;
+    }
+    .audio-meter-bar.muted {
+      background: #666;
+    }
+    .logs {
+      max-height: 150px;
+      overflow-y: auto;
+      padding: 10px;
+      background: #0a0a15;
+      font-family: monospace;
+      font-size: 11px;
+    }
+    .log-entry {
+      padding: 2px 0;
+      color: #888;
+    }
+    .log-entry.info {
+      color: #00d9ff;
+    }
+    .log-entry.success {
+      color: #44ff44;
+    }
+    .log-entry.error {
+      color: #ff4444;
+    }
+    .room-input {
+      display: flex;
+      gap: 10px;
+      padding: 10px;
+      background: #1a1a2e;
+    }
+    .room-input input {
+      flex: 1;
+      padding: 10px;
+      border: 1px solid #333;
+      border-radius: 4px;
+      background: #0f0f23;
+      color: #fff;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>Video Call (iframe)</h1>
+    <div class="connection-status">
+      <div class="status-dot" id="ws-status"></div>
+      <span id="ws-status-text">Disconnected</span>
+    </div>
+  </div>
+
+  <div class="room-input">
+    <input type="text" id="room-id" placeholder="Enter room ID" value="test-room">
+    <button class="btn btn-secondary" id="join-room-btn">Join Room</button>
+  </div>
+
+  <div class="video-grid">
+    <div class="video-wrapper">
+      <video id="local-video" autoplay muted playsinline></video>
+      <div class="video-label">Local</div>
+    </div>
+    <div class="video-wrapper">
+      <video id="remote-video" autoplay playsinline></video>
+      <div class="video-label">Remote</div>
+    </div>
+  </div>
+
+  <div class="audio-meter-container" id="audio-meter-container" style="display: none;">
+    <span class="audio-meter-label">Mic Level:</span>
+    <div class="audio-meter">
+      <div class="audio-meter-bar" id="audio-meter-bar"></div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn btn-primary" id="start-btn">Start Camera</button>
+    <button class="btn btn-mute" id="mute-btn" disabled>Mute</button>
+    <button class="btn btn-primary" id="call-btn" disabled>Start Call</button>
+    <button class="btn btn-danger" id="hangup-btn" disabled>Hang Up</button>
+  </div>
+
+  <div class="logs" id="logs"></div>
+
+  <script>
+    // DOM Elements
+    const localVideo = document.getElementById('local-video');
+    const remoteVideo = document.getElementById('remote-video');
+    const startBtn = document.getElementById('start-btn');
+    const callBtn = document.getElementById('call-btn');
+    const hangupBtn = document.getElementById('hangup-btn');
+    const muteBtn = document.getElementById('mute-btn');
+    const joinRoomBtn = document.getElementById('join-room-btn');
+    const roomIdInput = document.getElementById('room-id');
+    const wsStatus = document.getElementById('ws-status');
+    const wsStatusText = document.getElementById('ws-status-text');
+    const logsContainer = document.getElementById('logs');
+    const audioMeterContainer = document.getElementById('audio-meter-container');
+    const audioMeterBar = document.getElementById('audio-meter-bar');
+
+    // State
+    let localStream = null;
+    let peerConnection = null;
+    let ws = null;
+    let currentRoom = null;
+    let isMuted = false;
+    let audioContext = null;
+    let analyser = null;
+    let audioAnimationId = null;
+
+    // WebRTC Configuration
+    const rtcConfig = {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' }
+      ]
+    };
+
+    // Logging utility
+    function log(message, type = 'info') {
+      const entry = document.createElement('div');
+      entry.className = `log-entry ${type}`;
+      entry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+      logsContainer.appendChild(entry);
+      logsContainer.scrollTop = logsContainer.scrollHeight;
+      console.log(`[${type}] ${message}`);
+    }
+
+    // Audio level visualization
+    function setupAudioMeter(stream) {
+      audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      analyser = audioContext.createAnalyser();
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.8;
+
+      const source = audioContext.createMediaStreamSource(stream);
+      source.connect(analyser);
+
+      const dataArray = new Uint8Array(analyser.frequencyBinCount);
+
+      function updateMeter() {
+        analyser.getByteFrequencyData(dataArray);
+
+        // Calculate average volume level
+        let sum = 0;
+        for (let i = 0; i < dataArray.length; i++) {
+          sum += dataArray[i];
+        }
+        const average = sum / dataArray.length;
+
+        // Convert to percentage (0-100)
+        const level = Math.min(100, (average / 128) * 100);
+
+        audioMeterBar.style.width = level + '%';
+
+        audioAnimationId = requestAnimationFrame(updateMeter);
+      }
+
+      updateMeter();
+      audioMeterContainer.style.display = 'flex';
+      log('Audio meter initialized', 'success');
+    }
+
+    function stopAudioMeter() {
+      if (audioAnimationId) {
+        cancelAnimationFrame(audioAnimationId);
+        audioAnimationId = null;
+      }
+      if (audioContext) {
+        audioContext.close();
+        audioContext = null;
+      }
+      audioMeterContainer.style.display = 'none';
+    }
+
+    // Mute/unmute functionality
+    function toggleMute() {
+      if (!localStream) return;
+
+      const audioTrack = localStream.getAudioTracks()[0];
+      if (audioTrack) {
+        isMuted = !isMuted;
+        audioTrack.enabled = !isMuted;
+
+        muteBtn.textContent = isMuted ? 'Unmute' : 'Mute';
+        muteBtn.classList.toggle('muted', isMuted);
+        audioMeterBar.classList.toggle('muted', isMuted);
+
+        log(isMuted ? 'Microphone muted' : 'Microphone unmuted', 'info');
+      }
+    }
+
+    muteBtn.onclick = toggleMute;
+
+    // WebSocket Connection
+    function connectWebSocket() {
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const wsUrl = `${protocol}//${window.location.host}`;
+
+      log(`Connecting to WebSocket: ${wsUrl}`);
+      ws = new WebSocket(wsUrl);
+
+      ws.onopen = () => {
+        log('WebSocket connected', 'success');
+        wsStatus.classList.add('connected');
+        wsStatusText.textContent = 'Connected';
+      };
+
+      ws.onclose = () => {
+        log('WebSocket disconnected', 'error');
+        wsStatus.classList.remove('connected');
+        wsStatusText.textContent = 'Disconnected';
+        // Reconnect after 3 seconds
+        setTimeout(connectWebSocket, 3000);
+      };
+
+      ws.onerror = (error) => {
+        log('WebSocket error', 'error');
+      };
+
+      ws.onmessage = async (event) => {
+        const message = JSON.parse(event.data);
+        log(`Received: ${message.type}`);
+
+        switch (message.type) {
+          case 'user-joined':
+            log(`User joined room: ${message.userId}`, 'info');
+            // If we have local stream, initiate call
+            if (localStream && !peerConnection) {
+              await startCall();
+            }
+            break;
+
+          case 'user-left':
+            log(`User left room: ${message.userId}`, 'info');
+            hangup();
+            break;
+
+          case 'offer':
+            await handleOffer(message.offer, message.from);
+            break;
+
+          case 'answer':
+            await handleAnswer(message.answer);
+            break;
+
+          case 'ice-candidate':
+            await handleIceCandidate(message.candidate);
+            break;
+        }
+      };
+    }
+
+    function sendMessage(message) {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify(message));
+      }
+    }
+
+    // Join room
+    joinRoomBtn.onclick = () => {
+      const roomId = roomIdInput.value.trim();
+      if (!roomId) {
+        log('Please enter a room ID', 'error');
+        return;
+      }
+      currentRoom = roomId;
+      sendMessage({ type: 'join', room: roomId });
+      log(`Joining room: ${roomId}`, 'info');
+    };
+
+    // Start local camera
+    startBtn.onclick = async () => {
+      try {
+        log('Requesting camera/microphone access...');
+        localStream = await navigator.mediaDevices.getUserMedia({
+          video: true,
+          audio: true
+        });
+        localVideo.srcObject = localStream;
+        log('Camera/microphone access granted', 'success');
+        startBtn.disabled = true;
+        callBtn.disabled = false;
+        muteBtn.disabled = false;
+
+        // Setup audio level meter
+        setupAudioMeter(localStream);
+      } catch (error) {
+        log(`Media access error: ${error.message}`, 'error');
+      }
+    };
+
+    // Create peer connection
+    function createPeerConnection() {
+      peerConnection = new RTCPeerConnection(rtcConfig);
+
+      // Add local tracks
+      localStream.getTracks().forEach(track => {
+        peerConnection.addTrack(track, localStream);
+      });
+
+      // Handle remote tracks
+      peerConnection.ontrack = (event) => {
+        log('Received remote track', 'success');
+        remoteVideo.srcObject = event.streams[0];
+      };
+
+      // Handle ICE candidates
+      peerConnection.onicecandidate = (event) => {
+        if (event.candidate) {
+          sendMessage({
+            type: 'ice-candidate',
+            candidate: event.candidate,
+            room: currentRoom
+          });
+        }
+      };
+
+      // Connection state changes
+      peerConnection.onconnectionstatechange = () => {
+        log(`Connection state: ${peerConnection.connectionState}`);
+      };
+
+      peerConnection.oniceconnectionstatechange = () => {
+        log(`ICE state: ${peerConnection.iceConnectionState}`);
+      };
+
+      return peerConnection;
+    }
+
+    // Start call (create offer)
+    async function startCall() {
+      if (!currentRoom) {
+        log('Please join a room first', 'error');
+        return;
+      }
+
+      log('Starting call...', 'info');
+      createPeerConnection();
+
+      try {
+        const offer = await peerConnection.createOffer();
+        await peerConnection.setLocalDescription(offer);
+        sendMessage({
+          type: 'offer',
+          offer: offer,
+          room: currentRoom
+        });
+        log('Offer sent', 'success');
+        hangupBtn.disabled = false;
+        callBtn.disabled = true;
+      } catch (error) {
+        log(`Error creating offer: ${error.message}`, 'error');
+      }
+    }
+
+    callBtn.onclick = startCall;
+
+    // Handle incoming offer
+    async function handleOffer(offer, from) {
+      log('Received offer, creating answer...');
+      createPeerConnection();
+
+      try {
+        await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
+        const answer = await peerConnection.createAnswer();
+        await peerConnection.setLocalDescription(answer);
+        sendMessage({
+          type: 'answer',
+          answer: answer,
+          room: currentRoom
+        });
+        log('Answer sent', 'success');
+        hangupBtn.disabled = false;
+        callBtn.disabled = true;
+      } catch (error) {
+        log(`Error handling offer: ${error.message}`, 'error');
+      }
+    }
+
+    // Handle incoming answer
+    async function handleAnswer(answer) {
+      log('Received answer');
+      try {
+        await peerConnection.setRemoteDescription(new RTCSessionDescription(answer));
+        log('Remote description set', 'success');
+      } catch (error) {
+        log(`Error handling answer: ${error.message}`, 'error');
+      }
+    }
+
+    // Handle ICE candidate
+    async function handleIceCandidate(candidate) {
+      try {
+        if (peerConnection) {
+          await peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
+        }
+      } catch (error) {
+        log(`Error adding ICE candidate: ${error.message}`, 'error');
+      }
+    }
+
+    // Hang up
+    function hangup() {
+      log('Hanging up...');
+      if (peerConnection) {
+        peerConnection.close();
+        peerConnection = null;
+      }
+      remoteVideo.srcObject = null;
+      hangupBtn.disabled = true;
+      callBtn.disabled = false;
+
+      // Reset mute state
+      if (isMuted) {
+        toggleMute();
+      }
+    }
+
+    hangupBtn.onclick = () => {
+      hangup();
+      sendMessage({ type: 'leave', room: currentRoom });
+    };
+
+    // Initialize WebSocket connection
+    connectWebSocket();
+
+    // Log that we're running in iframe
+    if (window.self !== window.top) {
+      log('Running inside iframe', 'info');
+    } else {
+      log('Running as standalone page', 'info');
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "name": "call-chat-in-iframe-poc",
+  "version": "1.0.0",
+  "description": "POC for testing iframe embedding with audio/video permissions and WebSocket video calling",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "keywords": [
+    "iframe",
+    "webrtc",
+    "video-call",
+    "websocket"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "ws": "^8.14.2"
+  }
+}

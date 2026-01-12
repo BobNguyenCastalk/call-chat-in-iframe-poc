@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Parent Page - Iframe Video Call POC</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #1a1a2e;
+      color: #eee;
+      min-height: 100vh;
+      padding: 20px;
+    }
+    h1 {
+      margin-bottom: 20px;
+      color: #00d9ff;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    .info-panel {
+      background: #16213e;
+      padding: 15px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+    }
+    .info-panel h2 {
+      font-size: 14px;
+      color: #00d9ff;
+      margin-bottom: 10px;
+    }
+    .info-panel p {
+      font-size: 12px;
+      color: #aaa;
+      line-height: 1.6;
+    }
+    .iframe-container {
+      background: #0f0f23;
+      border: 2px solid #00d9ff;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 4px 20px rgba(0, 217, 255, 0.2);
+    }
+    iframe {
+      width: 100%;
+      height: 600px;
+      border: none;
+      display: block;
+    }
+    .status {
+      padding: 10px 15px;
+      background: #16213e;
+      font-size: 12px;
+      color: #888;
+    }
+    .status span {
+      color: #00d9ff;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Iframe Video Call POC</h1>
+
+    <div class="info-panel">
+      <h2>About This POC</h2>
+      <p>
+        This page embeds an iframe that requests camera/microphone permissions and establishes
+        a WebSocket connection for video calling. The iframe uses the
+        <code>allow="camera; microphone"</code> attribute to enable media access within the embedded content.
+      </p>
+    </div>
+
+    <div class="iframe-container">
+      <div class="status">
+        Embedded iframe from: <span id="iframe-src"></span>
+      </div>
+      <!--
+        Key attributes for iframe media permissions:
+        - allow="camera; microphone; display-capture" - Permissions Policy
+        - allowfullscreen - Allow fullscreen mode
+        - The iframe content must be served over HTTPS in production
+      -->
+      <iframe
+        id="call-iframe"
+        src="/call.html"
+        allow="camera; microphone; display-capture; autoplay"
+        allowfullscreen
+      ></iframe>
+    </div>
+  </div>
+
+  <script>
+    document.getElementById('iframe-src').textContent =
+      document.getElementById('call-iframe').src;
+  </script>
+</body>
+</html>
